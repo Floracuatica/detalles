@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gestor de Tareas – Rommy</title>
+  <style>
+    :root{--bg:#0f172a;--card:#111827;--muted:#334155;--text:#e5e7eb;--accent:#22c55e;--warn:#f59e0b;--danger:#ef4444;--ok:#10b981}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Ubuntu,Arial,sans-serif;background:linear-gradient(180deg,#0b1224,#0b1224 40%,#111827);color:var(--text)}
+    .container{max-width:1100px;margin:32px auto;padding:0 16px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+    h1{font-size:20px;font-weight:700;margin:0}
+    .board{display:flex;gap:10px;align-items:center}
+    input[type="text"].title{background:transparent;border:1px solid var(--muted);border-radius:10px;padding:10px 12px;color:var(--text);min-width:260px}
+    .hint{opacity:.7;font-size:12px}
+    .card{background:rgba(17,24,39,.7);backdrop-filter:blur(6px);border:1px solid #1f2937;border-radius:16px;padding:14px}
+    .grid{display:grid;grid-template-columns:1fr;gap:12px}
+    @media(min-width:900px){.grid{grid-template-columns:420px 1fr}}
+    form .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    form .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+    label{font-size:12px;opacity:.85}
+    input,select,button{width:100%;padding:10px;border-radius:10px;border:1px solid #374151;background:#0b1224;color:var(--text)}
+    button{cursor:pointer;border:1px solid #2d3748}
+    .primary{background:var(--accent);color:#052e16;border:none}
+    .ghost{background:transparent}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+    table{width:100%;border-collapse:separate;border-spacing:0 8px}
+    thead th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.8;text-align:left}
+    tbody tr{background:#0b1224;border:1px solid #1f2937}
+    tbody td, thead th{padding:10px 12px}
+    tbody tr{border-radius:12px}
+    tbody tr td:first-child{border-top-left-radius:12px;border-bottom-left-radius:12px}
+    tbody tr td:last-child{border-top-right-radius:12px;border-bottom-right-radius:12px}
+    .pill{padding:4px 8px;border-radius:999px;font-size:12px;display:inline-block}
+    .p-alta{background:#7c2d12;color:#fed7aa}
+    .p-media{background:#1e293b;color:#cbd5e1}
+    .p-baja{background:#052e16;color:#bbf7d0}
+    .e-curso{background:#0c4a6e;color:#bae6fd}
+    .e-no{background:#3f1d38;color:#fbcfe8}
+    .e-comp{background:#052e16;color:#bbf7d0}
+    .ok{color:var(--ok)}
+    .warn{color:var(--warn)}
+    .danger{color:var(--danger)}
+    .right{display:flex;gap:8px;justify-content:flex-end}
+    .muted{opacity:.7}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="board">
+        <h1>Gestor de Tareas</h1>
+        <input id="boardName" class="title" type="text" placeholder="Nombre del tablero (ej. Khipu – Chile v7)"/>
+      </div>
+      <div class="toolbar">
+        <button class="ghost" id="newBoard">Nuevo tablero</button>
+        <button class="ghost" id="exportBtn">Exportar JSON</button>
+        <input type="file" id="importFile" accept="application/json" style="display:none"/>
+        <button class="ghost" id="importBtn">Importar</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2 style="margin:4px 0 12px 0;font-size:16px">Agregar / Editar tarea</h2>
+        <form id="taskForm">
+          <input type="hidden" id="taskId" />
+          <div class="row">
+            <div>
+              <label>Tarea</label>
+              <input id="tarea" type="text" required placeholder="Descripción de la tarea"/>
+            </div>
+            <div>
+              <label>Prioridad</label>
+              <select id="prioridad" required>
+                <option value="Alta">Alta</option>
+                <option value="Media" selected>Media</option>
+                <option value="Baja">Baja</option>
+              </select>
+            </div>
+          </div>
+          <div class="row3">
+            <div>
+              <label>Fecha de inicio</label>
+              <input id="inicio" type="date" required />
+            </div>
+            <div>
+              <label>Fecha final</label>
+              <input id="fin" type="date" required />
+            </div>
+            <div>
+              <label>Estado</label>
+              <select id="estado" required>
+                <option value="No empezado">No empezado</option>
+                <option value="En curso" selected>En curso</option>
+                <option value="Completado">Completado</option>
+              </select>
+            </div>
+          </div>
+          <div class="right" style="margin-top:10px">
+            <button type="reset">Limpiar</button>
+            <button class="primary" type="submit">Guardar</button>
+          </div>
+          <p class="hint" style="margin-top:8px">La <b>Duración</b> y <b>¿Demorado?</b> se calculan automáticamente. Se guarda en tu navegador por <i>tablero</i>.</p>
+        </form>
+      </section>
+
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h2 style="margin:0;font-size:16px">Tareas</h2>
+          <span class="muted" id="stats"></span>
+        </div>
+        <div style="overflow:auto">
+          <table id="tabla">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Tarea</th>
+                <th>Prioridad</th>
+                <th>Inicio</th>
+                <th>Final</th>
+                <th>Duración (días)</th>
+                <th>Estado</th>
+                <th>¿Demorado?</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // ==== Utilidades ====
+  const $ = s=>document.querySelector(s);
+  const $$ = s=>Array.from(document.querySelectorAll(s));
+  const fmt = d=> d? new Date(d).toISOString().slice(0,10): '';
+  const daysInclusive = (a,b)=>{
+    const A=new Date(a), B=new Date(b);
+    if(isNaN(A)||isNaN(B)) return '';
+    const diff = Math.round((B - A)/86400000) + 1; // inclusivo
+    return diff < 0 ? 0 : diff;
+  };
+  const delayed = (estado, fin)=>{
+    if(estado==='Completado') return '-';
+    const today = new Date();
+    const F = new Date(fin);
+    if(isNaN(F)) return '';
+    return today > endOfDay(F) ? 'Demorado' : 'En Plazo';
+  };
+  const endOfDay = d=>{ const x=new Date(d); x.setHours(23,59,59,999); return x };
+
+  // ==== Persistencia por tablero ====
+  const LS_PREFIX = 'rommy.taskboards.';
+  const boardNameInput = $('#boardName');
+  const defaultBoard = 'Mi Tablero';
+
+  function key(){ return LS_PREFIX + (boardNameInput.value?.trim() || defaultBoard); }
+  function load(){ try{ return JSON.parse(localStorage.getItem(key())||'[]'); }catch{ return [] } }
+  function save(data){ localStorage.setItem(key(), JSON.stringify(data)); }
+
+  // ==== Estado ==== 
+  let data = [];
+
+  // ==== Render ====
+  function render(){
+    const tbody = $('#tabla tbody');
+    tbody.innerHTML='';
+    data.forEach((t,i)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${i+1}</td>
+        <td>${escapeHtml(t.tarea)}</td>
+        <td>${pillPrioridad(t.prioridad)}</td>
+        <td>${fmt(t.inicio)}</td>
+        <td>${fmt(t.fin)}</td>
+        <td>${daysInclusive(t.inicio,t.fin)}</td>
+        <td>${pillEstado(t.estado)}</td>
+        <td>${badgeDemora(delayed(t.estado,t.fin))}</td>
+        <td class="right">
+          <button data-edit="${t.id}">Editar</button>
+          <button data-del="${t.id}">Borrar</button>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+    updateStats();
+  }
+
+  function updateStats(){
+    const s = {
+      total: data.length,
+      comp: data.filter(x=>x.estado==='Completado').length,
+      curso: data.filter(x=>x.estado==='En curso').length,
+      no: data.filter(x=>x.estado==='No empezado').length
+    };
+    $('#stats').textContent = `${s.total} tareas · ${s.comp} completadas · ${s.curso} en curso · ${s.no} sin iniciar`;
+  }
+
+  // ==== UI helpers ====
+  function pillPrioridad(p){
+    const cls = p==='Alta'?'p-alta': p==='Media'?'p-media':'p-baja';
+    return `<span class="pill ${cls}">${p}</span>`;
+  }
+  function pillEstado(e){
+    const cls = e==='Completado'?'e-comp': e==='En curso'?'e-curso':'e-no';
+    return `<span class="pill ${cls}">${e}</span>`;
+  }
+  function badgeDemora(x){
+    if(x==='-') return '<span class="muted">-</span>';
+    const cls = x==='Demorado'?'danger':'ok';
+    return `<b class="${cls}">${x}</b>`;
+  }
+  function escapeHtml(str=''){ return str.replace(/[&<>"']/g, s=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[s])); }
+
+  // ==== CRUD ====
+  function upsert(task){
+    const idx = data.findIndex(x=>x.id===task.id);
+    if(idx>-1) data[idx]=task; else data.push(task);
+    save(data); render();
+  }
+  function remove(id){ data = data.filter(x=>x.id!==id); save(data); render(); }
+
+  // ==== Eventos formulario ====
+  $('#taskForm').addEventListener('submit', e=>{
+    e.preventDefault();
+    const id = $('#taskId').value || crypto.randomUUID();
+    const task = {
+      id,
+      tarea: $('#tarea').value.trim(),
+      prioridad: $('#prioridad').value,
+      inicio: $('#inicio').value,
+      fin: $('#fin').value,
+      estado: $('#estado').value
+    };
+    upsert(task);
+    e.target.reset();
+    $('#taskId').value='';
+  });
+
+  $('#tabla').addEventListener('click', e=>{
+    const btn = e.target.closest('button'); if(!btn) return;
+    const id = btn.getAttribute('data-edit')||btn.getAttribute('data-del');
+    const t = data.find(x=>x.id===id);
+    if(btn.hasAttribute('data-edit')){
+      if(!t) return; // cargar en form
+      $('#taskId').value = t.id;
+      $('#tarea').value = t.tarea;
+      $('#prioridad').value = t.prioridad;
+      $('#inicio').value = fmt(t.inicio);
+      $('#fin').value = fmt(t.fin);
+      $('#estado').value = t.estado;
+      window.scrollTo({top:0,behavior:'smooth'});
+    } else if(btn.hasAttribute('data-del')){
+      if(confirm('¿Eliminar esta tarea?')) remove(id);
+    }
+  });
+
+  // ==== Board switching / import / export ====
+  function loadBoard(){ data = load(); render(); save(data); }
+
+  boardNameInput.addEventListener('input', ()=>{ loadBoard(); });
+  $('#newBoard').addEventListener('click', ()=>{
+    const name = prompt('Nombre del nuevo tablero:');
+    if(!name) return; boardNameInput.value = name; loadBoard();
+  });
+
+  $('#exportBtn').addEventListener('click', ()=>{
+    const payload = {board: boardNameInput.value||defaultBoard, tasks: data};
+    const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(boardNameInput.value||defaultBoard).replace(/\s+/g,'_')}.json`;
+    a.click();
+  });
+
+  $('#importBtn').addEventListener('click', ()=> $('#importFile').click());
+  $('#importFile').addEventListener('change', async (e)=>{
+    const file = e.target.files[0]; if(!file) return;
+    const text = await file.text();
+    try{
+      const obj = JSON.parse(text);
+      if(obj.board) boardNameInput.value = obj.board;
+      if(Array.isArray(obj.tasks)) { data = obj.tasks; save(data); render(); }
+    }catch(err){ alert('Archivo inválido'); }
+    e.target.value = '';
+  });
+
+  // ==== Inicio ====
+  boardNameInput.value = defaultBoard;
+  loadBoard();
+})();
+</script>
+</body>
+</html>
